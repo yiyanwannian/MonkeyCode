@@ -1,0 +1,134 @@
+@startuml MonkeyCode系统架构图
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam componentStyle rectangle
+
+title MonkeyCode 企业智能编程辅助平台 - 系统架构图
+
+' 定义颜色
+!define CLIENT_COLOR #E3F2FD
+!define GATEWAY_COLOR #F3E5F5
+!define SERVICE_COLOR #E8F5E8
+!define DATA_COLOR #FFF3E0
+!define EXTERNAL_COLOR #FFEBEE
+
+package "客户端层" as ClientLayer CLIENT_COLOR {
+    [VS Code 插件] as VSCode
+    [Web 管理界面] as WebUI
+    [其他 IDE 插件] as OtherIDE
+    
+    note right of VSCode : 代码补全、聊天对话\n安全扫描、代码片段管理
+    note right of WebUI : 用户管理、模型配置\n计费管理、数据统计
+}
+
+package "网关层" as GatewayLayer GATEWAY_COLOR {
+    [HTTP 网关] as HTTPGateway
+    [WebSocket 网关] as WSGateway
+    [负载均衡器] as LoadBalancer
+    
+    note right of HTTPGateway : API 路由、认证\n限流、日志记录
+    note right of WSGateway : 实时通信\nSocket.IO 支持
+}
+
+package "应用服务层" as ServiceLayer SERVICE_COLOR {
+    package "核心服务" {
+        [OpenAI 代理服务] as OpenAIProxy
+        [用户管理服务] as UserService
+        [模型管理服务] as ModelService
+        [计费服务] as BillingService
+    }
+    
+    package "业务服务" {
+        [代码片段服务] as CodeSnippetService
+        [工作空间服务] as WorkspaceService
+        [安全扫描服务] as SecurityService
+        [仪表板服务] as DashboardService
+    }
+    
+    note right of OpenAIProxy : AI 请求代理\n模型负载均衡\n请求统计
+    note right of UserService : 用户认证授权\nAPI Key 管理\n权限控制
+    note right of ModelService : 模型配置管理\n健康检查\n性能监控
+    note right of BillingService : Token 计费\n配额管理\n使用统计
+}
+
+package "数据存储层" as DataLayer DATA_COLOR {
+    database "主数据库" as MainDB {
+        [MySQL/PostgreSQL] as RDBMS
+    }
+    
+    database "缓存层" as CacheLayer {
+        [Redis 集群] as Redis
+    }
+    
+    database "文件存储" as FileStorage {
+        [本地文件系统] as LocalFS
+        [对象存储] as ObjectStorage
+    }
+    
+    note right of RDBMS : 用户数据、配置信息\n任务记录、计费数据
+    note right of Redis : 会话缓存、API Key 缓存\n模型配置缓存
+    note right of LocalFS : 代码文件、工作空间\n日志文件
+}
+
+package "外部服务" as ExternalLayer EXTERNAL_COLOR {
+    [AI 模型服务] as AIModels
+    [安全扫描引擎] as SecurityEngine
+    [第三方认证] as ThirdPartyAuth
+    [监控告警] as Monitoring
+    
+    note right of AIModels : OpenAI、Claude\n本地部署模型\n自定义模型
+    note right of SecurityEngine : 代码漏洞扫描\n安全规则检查\n风险评估
+}
+
+' 连接关系
+VSCode --> LoadBalancer : HTTPS/WSS
+WebUI --> LoadBalancer : HTTPS/WSS
+OtherIDE --> LoadBalancer : HTTPS
+
+LoadBalancer --> HTTPGateway
+LoadBalancer --> WSGateway
+
+HTTPGateway --> OpenAIProxy
+HTTPGateway --> UserService
+HTTPGateway --> ModelService
+HTTPGateway --> BillingService
+HTTPGateway --> CodeSnippetService
+HTTPGateway --> WorkspaceService
+HTTPGateway --> SecurityService
+HTTPGateway --> DashboardService
+
+WSGateway --> OpenAIProxy : 实时 AI 对话
+
+' 服务间依赖
+OpenAIProxy --> ModelService : 获取模型配置
+OpenAIProxy --> BillingService : 记录使用量
+OpenAIProxy --> UserService : 验证用户权限
+
+CodeSnippetService --> WorkspaceService : 获取文件信息
+SecurityService --> CodeSnippetService : 扫描代码片段
+DashboardService --> BillingService : 获取统计数据
+DashboardService --> UserService : 获取用户信息
+
+' 数据访问
+UserService --> RDBMS : 用户数据
+UserService --> Redis : 会话缓存
+
+ModelService --> RDBMS : 模型配置
+ModelService --> Redis : 配置缓存
+
+BillingService --> RDBMS : 计费记录
+BillingService --> Redis : 配额缓存
+
+CodeSnippetService --> RDBMS : 代码片段元数据
+CodeSnippetService --> LocalFS : 代码文件
+
+WorkspaceService --> RDBMS : 工作空间信息
+WorkspaceService --> LocalFS : 项目文件
+
+' 外部服务调用
+OpenAIProxy --> AIModels : AI 请求
+SecurityService --> SecurityEngine : 安全扫描
+UserService --> ThirdPartyAuth : 第三方登录
+DashboardService --> Monitoring : 监控数据
+
+@enduml

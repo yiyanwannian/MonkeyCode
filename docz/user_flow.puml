@@ -1,0 +1,175 @@
+@startuml MonkeyCode用户交互流程图
+!theme plain
+skinparam backgroundColor #FFFFFF
+
+title MonkeyCode 用户交互流程图
+
+autonumber
+
+' 定义颜色
+!define USER_COLOR #E3F2FD
+!define SYSTEM_COLOR #E8F5E8
+!define AI_COLOR #FFF3E0
+!define DATA_COLOR #FFEBEE
+
+actor "开发者" as Developer
+actor "管理员" as Admin
+
+participant "VS Code 插件" as VSCode USER_COLOR
+participant "Web 管理界面" as WebUI USER_COLOR
+participant "API 网关" as Gateway SYSTEM_COLOR
+participant "认证服务" as Auth SYSTEM_COLOR
+participant "AI 代理服务" as AIProxy AI_COLOR
+participant "模型管理" as ModelMgr AI_COLOR
+participant "计费服务" as Billing SYSTEM_COLOR
+participant "数据库" as Database DATA_COLOR
+participant "AI 模型" as AIModel AI_COLOR
+
+== 用户注册与登录流程 ==
+
+Admin -> WebUI: 访问管理界面
+WebUI -> Gateway: 请求登录页面
+Gateway -> WebUI: 返回登录表单
+Admin -> WebUI: 输入管理员凭据
+WebUI -> Auth: POST /api/v1/admin/login
+Auth -> Database: 验证管理员信息
+Database -> Auth: 返回验证结果
+Auth -> WebUI: 创建管理员会话
+WebUI -> Admin: 跳转到管理界面
+
+note right of Auth : 管理员认证使用\nSession + Cookie
+
+== 模型配置流程 ==
+
+Admin -> WebUI: 配置AI模型
+WebUI -> ModelMgr: POST /api/v1/model
+ModelMgr -> AIModel: 测试模型连接
+AIModel -> ModelMgr: 返回连接状态
+alt 连接成功
+    ModelMgr -> Database: 保存模型配置
+    Database -> ModelMgr: 确认保存
+    ModelMgr -> WebUI: 返回成功响应
+    WebUI -> Admin: 显示配置成功
+else 连接失败
+    ModelMgr -> WebUI: 返回错误信息
+    WebUI -> Admin: 显示连接错误
+end
+
+== 用户注册流程 ==
+
+Developer -> WebUI: 访问注册页面
+WebUI -> Developer: 显示注册表单
+Developer -> WebUI: 填写注册信息
+WebUI -> Auth: POST /api/v1/user/register
+Auth -> Database: 检查邀请码有效性
+Database -> Auth: 返回验证结果
+alt 邀请码有效
+    Auth -> Database: 创建用户账户
+    Auth -> Database: 生成API Key
+    Database -> Auth: 返回用户信息
+    Auth -> WebUI: 返回注册成功
+    WebUI -> Developer: 显示注册成功页面
+else 邀请码无效
+    Auth -> WebUI: 返回错误信息
+    WebUI -> Developer: 显示错误提示
+end
+
+== VS Code 插件使用流程 ==
+
+Developer -> VSCode: 安装MonkeyCode插件
+VSCode -> Gateway: GET /v1/health (健康检查)
+Gateway -> VSCode: 返回服务状态
+Developer -> VSCode: 配置API Key
+VSCode -> Auth: 验证API Key
+Auth -> Database: 查询API Key信息
+Database -> Auth: 返回用户信息
+Auth -> VSCode: 返回验证结果
+
+== AI 代码补全流程 ==
+
+Developer -> VSCode: 编写代码触发补全
+VSCode -> Gateway: POST /v1/completions
+note right of VSCode : 请求头包含:\nAuthorization: Bearer API_KEY
+Gateway -> Auth: 验证API Key
+Auth -> Gateway: 返回用户信息
+Gateway -> AIProxy: 转发补全请求
+AIProxy -> ModelMgr: 获取可用Coder模型
+ModelMgr -> AIProxy: 返回模型配置
+AIProxy -> AIModel: 发送代码补全请求
+AIModel -> AIProxy: 返回补全结果
+AIProxy -> Billing: 记录Token使用量
+Billing -> Database: 保存计费记录
+AIProxy -> Database: 保存任务记录
+AIProxy -> Gateway: 返回补全结果
+Gateway -> VSCode: 转发补全结果
+VSCode -> Developer: 显示代码建议
+
+== AI 聊天对话流程 ==
+
+Developer -> WebUI: 访问聊天界面
+WebUI -> Gateway: 建立WebSocket连接
+Gateway -> WebUI: 连接建立成功
+Developer -> WebUI: 发送聊天消息
+WebUI -> Gateway: 通过WebSocket发送消息
+Gateway -> AIProxy: POST /v1/chat/completions
+AIProxy -> ModelMgr: 获取可用LLM模型
+ModelMgr -> AIProxy: 返回模型配置
+AIProxy -> AIModel: 发送聊天请求
+AIModel -->> AIProxy: 流式返回响应
+AIProxy -->> Gateway: 转发流式响应
+Gateway -->> WebUI: 通过WebSocket推送
+WebUI -->> Developer: 实时显示AI回复
+AIProxy -> Billing: 记录对话Token使用
+AIProxy -> Database: 保存对话记录
+
+== 使用统计查看流程 ==
+
+Admin -> WebUI: 查看使用统计
+WebUI -> Billing: GET /api/v1/billing/chat/info
+Billing -> Database: 查询聊天统计数据
+Database -> Billing: 返回统计结果
+Billing -> WebUI: 返回统计信息
+WebUI -> Admin: 显示统计图表
+
+Admin -> WebUI: 查看用户列表
+WebUI -> Auth: GET /api/v1/user/list
+Auth -> Database: 查询用户信息
+Database -> Auth: 返回用户列表
+Auth -> WebUI: 返回用户数据
+WebUI -> Admin: 显示用户管理界面
+
+== 代码安全扫描流程 ==
+
+Developer -> VSCode: 触发安全扫描
+VSCode -> Gateway: POST /api/v1/security/scan
+Gateway -> AIProxy: 转发扫描请求
+AIProxy -> AIModel: 调用安全扫描模型
+AIModel -> AIProxy: 返回扫描结果
+AIProxy -> Database: 保存扫描记录
+AIProxy -> Gateway: 返回安全报告
+Gateway -> VSCode: 转发扫描结果
+VSCode -> Developer: 显示安全问题列表
+
+== 系统监控流程 ==
+
+loop 定时监控
+    Gateway -> Database: 检查数据库连接
+    Gateway -> AIModel: 检查AI模型状态
+    Gateway -> Billing: 检查计费服务状态
+    alt 服务正常
+        Gateway -> Database: 记录健康状态
+    else 服务异常
+        Gateway -> Admin: 发送告警通知
+    end
+end
+
+== 数据备份流程 ==
+
+loop 定时备份
+    Database -> Database: 执行数据备份
+    Database -> Database: 压缩备份文件
+    Database -> Database: 上传到备份存储
+    Database -> Admin: 发送备份完成通知
+end
+
+@enduml

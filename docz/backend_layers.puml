@@ -1,0 +1,187 @@
+@startuml MonkeyCode后端分层架构图
+!theme plain
+skinparam backgroundColor #FFFFFF
+skinparam packageStyle rectangle
+
+title MonkeyCode 后端分层架构设计
+
+' 定义颜色
+!define HANDLER_COLOR #E3F2FD
+!define USECASE_COLOR #E8F5E8
+!define DOMAIN_COLOR #FFF3E0
+!define REPO_COLOR #FFEBEE
+
+package "表现层 (Handler Layer)" as HandlerLayer HANDLER_COLOR {
+    package "HTTP Handlers" {
+        [OpenAI Handler] as OpenAIHandler
+        [User Handler] as UserHandler
+        [Model Handler] as ModelHandler
+        [Billing Handler] as BillingHandler
+        [CodeSnippet Handler] as CodeSnippetHandler
+        [Dashboard Handler] as DashboardHandler
+    }
+    
+    package "WebSocket Handlers" {
+        [Socket Handler] as SocketHandler
+    }
+    
+    package "Middleware" {
+        [Auth Middleware] as AuthMiddleware
+        [Proxy Middleware] as ProxyMiddleware
+        [Active Middleware] as ActiveMiddleware
+        [ReadOnly Middleware] as ReadOnlyMiddleware
+    }
+    
+    note right of OpenAIHandler : 处理 AI 请求\n/v1/chat/completions\n/v1/completions
+    note right of UserHandler : 用户管理 API\n登录、注册、配置
+    note right of SocketHandler : 实时通信\nSocket.IO 支持
+}
+
+package "应用层 (Application Layer)" as ApplicationLayer USECASE_COLOR {
+    package "Use Cases" {
+        [OpenAI Usecase] as OpenAIUsecase
+        [User Usecase] as UserUsecase
+        [Model Usecase] as ModelUsecase
+        [Billing Usecase] as BillingUsecase
+        [CodeSnippet Usecase] as CodeSnippetUsecase
+        [Dashboard Usecase] as DashboardUsecase
+        [Proxy Usecase] as ProxyUsecase
+        [Extension Usecase] as ExtensionUsecase
+    }
+    
+    package "Domain Services" {
+        [LLM Proxy] as LLMProxy
+        [Session Manager] as SessionManager
+        [Report Service] as ReportService
+    }
+    
+    note right of OpenAIUsecase : AI 模型调用逻辑\n请求处理和响应
+    note right of ProxyUsecase : 代理服务逻辑\n负载均衡、路由
+    note right of LLMProxy : AI 模型代理\nHTTP 反向代理
+}
+
+package "领域层 (Domain Layer)" as DomainLayer DOMAIN_COLOR {
+    package "Domain Models" {
+        [User Model] as UserModel
+        [Model Config] as ModelConfig
+        [Task Model] as TaskModel
+        [Billing Model] as BillingModel
+        [CodeSnippet Model] as CodeSnippetModel
+        [Workspace Model] as WorkspaceModel
+    }
+    
+    package "Domain Interfaces" {
+        interface "OpenAI Repository" as IOpenAIRepo
+        interface "User Repository" as IUserRepo
+        interface "Model Repository" as IModelRepo
+        interface "Billing Repository" as IBillingRepo
+        interface "CodeSnippet Repository" as ICodeSnippetRepo
+        interface "Proxy Repository" as IProxyRepo
+    }
+    
+    package "Business Rules" {
+        [Authentication Rules] as AuthRules
+        [Billing Rules] as BillingRules
+        [Model Selection Rules] as ModelRules
+        [Security Rules] as SecurityRules
+    }
+    
+    note right of UserModel : 用户实体定义\n认证信息、配置
+    note right of TaskModel : 任务实体定义\nAI 请求记录
+    note right of AuthRules : 认证业务规则\nAPI Key 验证
+}
+
+package "基础设施层 (Infrastructure Layer)" as InfrastructureLayer REPO_COLOR {
+    package "Repository Implementations" {
+        [OpenAI Repository] as OpenAIRepo
+        [User Repository] as UserRepo
+        [Model Repository] as ModelRepo
+        [Billing Repository] as BillingRepo
+        [CodeSnippet Repository] as CodeSnippetRepo
+        [Proxy Repository] as ProxyRepo
+    }
+    
+    package "External Services" {
+        [AI Model Services] as AIServices
+        [Security Scanner] as SecurityScanner
+        [Email Service] as EmailService
+        [File Storage] as FileStorage
+    }
+    
+    package "Data Storage" {
+        database "MySQL/PostgreSQL" as Database
+        database "Redis Cache" as Redis
+        database "File System" as FileSystem
+    }
+    
+    note right of OpenAIRepo : 数据访问实现\nEnt ORM 操作
+    note right of AIServices : 外部 AI 模型\nOpenAI、Claude 等
+    note right of Database : 主数据存储\n用户、配置、记录
+}
+
+' Handler Layer 依赖关系
+OpenAIHandler --> OpenAIUsecase
+UserHandler --> UserUsecase
+ModelHandler --> ModelUsecase
+BillingHandler --> BillingUsecase
+CodeSnippetHandler --> CodeSnippetUsecase
+DashboardHandler --> DashboardUsecase
+SocketHandler --> OpenAIUsecase
+
+' Middleware 依赖关系
+AuthMiddleware --> UserUsecase
+ProxyMiddleware --> ProxyUsecase
+ActiveMiddleware --> UserUsecase
+
+' Application Layer 依赖关系
+OpenAIUsecase --> IOpenAIRepo
+OpenAIUsecase --> IModelRepo
+UserUsecase --> IUserRepo
+ModelUsecase --> IModelRepo
+BillingUsecase --> IBillingRepo
+CodeSnippetUsecase --> ICodeSnippetRepo
+ProxyUsecase --> IProxyRepo
+ProxyUsecase --> IModelRepo
+
+LLMProxy --> ProxyUsecase
+SessionManager --> UserUsecase
+ReportService --> BillingUsecase
+
+' Domain Layer 依赖关系
+OpenAIUsecase --> UserModel
+OpenAIUsecase --> ModelConfig
+OpenAIUsecase --> TaskModel
+UserUsecase --> UserModel
+UserUsecase --> AuthRules
+BillingUsecase --> BillingModel
+BillingUsecase --> BillingRules
+ModelUsecase --> ModelConfig
+ModelUsecase --> ModelRules
+
+' Infrastructure Layer 实现关系
+OpenAIRepo ..|> IOpenAIRepo
+UserRepo ..|> IUserRepo
+ModelRepo ..|> IModelRepo
+BillingRepo ..|> IBillingRepo
+CodeSnippetRepo ..|> ICodeSnippetRepo
+ProxyRepo ..|> IProxyRepo
+
+' Repository 数据访问
+OpenAIRepo --> Database
+UserRepo --> Database
+UserRepo --> Redis
+ModelRepo --> Database
+ModelRepo --> Redis
+BillingRepo --> Database
+CodeSnippetRepo --> Database
+CodeSnippetRepo --> FileSystem
+ProxyRepo --> Database
+ProxyRepo --> Redis
+
+' External Services
+LLMProxy --> AIServices
+UserUsecase --> EmailService
+CodeSnippetUsecase --> SecurityScanner
+CodeSnippetUsecase --> FileStorage
+
+@enduml

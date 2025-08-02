@@ -1,0 +1,294 @@
+@startuml MonkeyCode数据库ER图
+!theme plain
+skinparam backgroundColor #FFFFFF
+
+title MonkeyCode 数据库实体关系图
+
+' 定义颜色
+!define USER_COLOR #E3F2FD
+!define WORKSPACE_COLOR #E8F5E8
+!define AI_COLOR #FFF3E0
+!define BILLING_COLOR #FFEBEE
+!define ADMIN_COLOR #F3E5F5
+
+entity "Users" as users USER_COLOR {
+  * id : UUID <<PK>>
+  --
+  username : VARCHAR(255)
+  email : VARCHAR(255)
+  password : VARCHAR(255)
+  avatar_url : VARCHAR(500)
+  platform : ENUM('email','github','google')
+  status : ENUM('active','locked','inactive')
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+  deleted_at : TIMESTAMP
+}
+
+entity "ApiKeys" as api_keys USER_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  --
+  key : VARCHAR(255) <<UK>>
+  name : VARCHAR(255)
+  status : ENUM('active','inactive')
+  last_used : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "UserIdentities" as user_identities USER_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  --
+  provider : VARCHAR(50)
+  provider_id : VARCHAR(255)
+  provider_username : VARCHAR(255)
+  provider_email : VARCHAR(255)
+  access_token : TEXT
+  refresh_token : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "UserLoginHistories" as user_login_histories USER_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  --
+  ip : VARCHAR(45)
+  user_agent : TEXT
+  login_time : TIMESTAMP
+  logout_time : TIMESTAMP
+  status : ENUM('success','failed')
+}
+
+entity "Workspaces" as workspaces WORKSPACE_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  --
+  name : VARCHAR(255)
+  description : TEXT
+  root_path : VARCHAR(500) <<UK>>
+  settings : JSON
+  last_accessed_at : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "WorkspaceFiles" as workspace_files WORKSPACE_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  * workspace_id : UUID <<FK>>
+  --
+  file_path : VARCHAR(1000)
+  content_hash : VARCHAR(64)
+  language : VARCHAR(50)
+  size : BIGINT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "CodeSnippets" as code_snippets WORKSPACE_COLOR {
+  * id : UUID <<PK>>
+  * workspace_file_id : UUID <<FK>>
+  --
+  name : VARCHAR(255)
+  snippet_type : VARCHAR(100)
+  language : VARCHAR(50)
+  content : TEXT
+  hash : VARCHAR(64)
+  start_line : INT
+  end_line : INT
+  start_column : INT
+  end_column : INT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "Models" as models AI_COLOR {
+  * id : UUID <<PK>>
+  user_id : UUID <<FK>>
+  --
+  model_name : VARCHAR(255)
+  model_type : ENUM('llm','coder')
+  show_name : VARCHAR(255)
+  api_base : VARCHAR(500)
+  api_key : VARCHAR(500)
+  api_version : VARCHAR(50)
+  api_header : VARCHAR(1000)
+  description : TEXT
+  is_internal : BOOLEAN
+  provider : ENUM('openai','claude','custom')
+  status : ENUM('active','inactive','error')
+  parameters : JSON
+  context_length : INT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "Tasks" as tasks AI_COLOR {
+  * id : UUID <<PK>>
+  * user_id : UUID <<FK>>
+  * model_id : UUID <<FK>>
+  --
+  task_id : UUID
+  request_id : VARCHAR(255)
+  model_type : ENUM('llm','coder')
+  work_mode : VARCHAR(50)
+  prompt : TEXT
+  completion : TEXT
+  is_accept : BOOLEAN
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "TaskRecords" as task_records AI_COLOR {
+  * id : UUID <<PK>>
+  * task_id : UUID <<FK>>
+  --
+  prompt : TEXT
+  role : ENUM('user','assistant','system')
+  completion : TEXT
+  output_tokens : BIGINT
+  code_lines : BIGINT
+  code : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "BillingPlans" as billing_plans BILLING_COLOR {
+  * id : VARCHAR(255) <<PK>>
+  --
+  name : VARCHAR(255) <<UK>>
+  description : TEXT
+  rules : JSON
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "BillingQuotas" as billing_quotas BILLING_COLOR {
+  * id : VARCHAR(255) <<PK>>
+  --
+  deleted_at : TIMESTAMP
+  user_id : VARCHAR(255) <<UK>>
+  model_name : VARCHAR(255)
+  tokens : BIGINT
+  operation : VARCHAR(100)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "BillingRecords" as billing_records BILLING_COLOR {
+  * id : VARCHAR(255) <<PK>>
+  --
+  tenant_id : VARCHAR(255) <<UK>>
+  user_id : VARCHAR(255) <<UK>>
+  model : VARCHAR(255)
+  operation : VARCHAR(100)
+  input_tokens : BIGINT
+  output_tokens : BIGINT
+  cost : BIGINT
+  request_time : TIMESTAMP
+  metadata : JSON
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "BillingUsages" as billing_usages BILLING_COLOR {
+  * id : VARCHAR(255) <<PK>>
+  --
+  deleted_at : TIMESTAMP
+  user_id : VARCHAR(255) <<UK>>
+  model_name : VARCHAR(255)
+  tokens : BIGINT
+  operation : VARCHAR(100)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "Admins" as admins ADMIN_COLOR {
+  * id : UUID <<PK>>
+  --
+  username : VARCHAR(255) <<UK>>
+  password : VARCHAR(255)
+  status : ENUM('active','inactive')
+  last_active_at : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "AdminLoginHistories" as admin_login_histories ADMIN_COLOR {
+  * id : UUID <<PK>>
+  * admin_id : UUID <<FK>>
+  --
+  ip : VARCHAR(45)
+  user_agent : TEXT
+  login_time : TIMESTAMP
+  logout_time : TIMESTAMP
+  status : ENUM('success','failed')
+}
+
+entity "Extensions" as extensions AI_COLOR {
+  * id : UUID <<PK>>
+  --
+  name : VARCHAR(255)
+  version : VARCHAR(50)
+  description : TEXT
+  download_url : VARCHAR(500)
+  checksum : VARCHAR(64)
+  size : BIGINT
+  is_latest : BOOLEAN
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "InviteCodes" as invite_codes USER_COLOR {
+  * id : UUID <<PK>>
+  --
+  code : VARCHAR(255) <<UK>>
+  max_uses : INT
+  used_count : INT
+  expires_at : TIMESTAMP
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "Settings" as settings ADMIN_COLOR {
+  * id : UUID <<PK>>
+  --
+  key : VARCHAR(255) <<UK>>
+  value : TEXT
+  description : TEXT
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+' 关系定义
+users ||--o{ api_keys : "拥有"
+users ||--o{ user_identities : "关联"
+users ||--o{ user_login_histories : "记录"
+users ||--o{ workspaces : "创建"
+users ||--o{ workspace_files : "拥有"
+users ||--o{ models : "配置"
+users ||--o{ tasks : "发起"
+
+workspaces ||--o{ workspace_files : "包含"
+workspace_files ||--o{ code_snippets : "生成"
+
+models ||--o{ tasks : "使用"
+tasks ||--o{ task_records : "包含"
+
+admins ||--o{ admin_login_histories : "记录"
+
+' 索引说明
+note right of workspaces : 索引:\n- user_id + root_path (唯一)\n- user_id\n- last_accessed_at\n- name\n- root_path
+
+note right of workspace_files : 索引:\n- user_id\n- workspace_id\n- file_path\n- content_hash\n- language\n- size
+
+note right of code_snippets : 索引:\n- workspace_file_id\n- hash (去重)\n- language\n- snippet_type\n- name
+
+note right of tasks : 索引:\n- user_id\n- model_id\n- task_id\n- created_at\n- is_accept
+
+note right of api_keys : 索引:\n- user_id\n- key (唯一)\n- status\n- last_used
+
+@enduml
